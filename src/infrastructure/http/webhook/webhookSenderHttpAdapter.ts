@@ -1,10 +1,14 @@
 import axios, { AxiosError, AxiosInstance } from 'axios';
 
+import { logger } from '@/infrastructure/logging/logger';
+import { logBanner } from '@/infrastructure/logging/logBanner';
 import {
     WebhookSenderPort,
     WebhookResponse,
 } from '../../../domain/ports/webhookSenderPort';
 
+// send notification to the url registered as webhook
+// catch the response to be saved later
 export class WebhookSenderHttpAdapter implements WebhookSenderPort {
     constructor(
         private readonly timeoutMs: number,
@@ -18,6 +22,12 @@ export class WebhookSenderHttpAdapter implements WebhookSenderPort {
         headers: Record<string, string>
     ): Promise<WebhookResponse> {
         try {
+            logger.info(logBanner('CALL WEBHOOK'));
+            logger.info('calling registered webhook', {
+                url,
+                method: method,
+                payload: payload,
+            });
             const response = await this.httpClient.request({
                 url,
                 method,
@@ -25,6 +35,13 @@ export class WebhookSenderHttpAdapter implements WebhookSenderPort {
                 headers,
                 timeout: this.timeoutMs,
                 validateStatus: () => true,
+            });
+
+            logger.info(logBanner('RESPONSE WEBHOOK'));
+            logger.info('respponse from registered webhook', {
+                url,
+                method: method,
+                response: response,
             });
 
             return {

@@ -1,9 +1,14 @@
 import axios, { AxiosError, AxiosInstance } from 'axios';
+import { logger } from '@/infrastructure/logging/logger';
+import { logBanner } from '@/infrastructure/logging/logBanner';
+
 import {
     SubscriptionResolverPort,
     ResolvedSubscription,
 } from '../../../domain/ports/subscriptionResolverPort';
 
+// validate if the event can be dispatched, call /subscriptions/resolve
+// validate client_id and event to get the information to send the notification
 export class SubscriptionResolverHttpAdapter
     implements SubscriptionResolverPort {
 
@@ -18,8 +23,14 @@ export class SubscriptionResolverHttpAdapter
         eventType: string
     ): Promise<ResolvedSubscription | null> {
         try {
+            const url = `${this.baseUrl}/subscriptions/resolve`
+            logger.info(logBanner('CALL SUBS VALIDATION'));
+            logger.info('Calling subscriptions service', {
+                url,
+                method: 'GET'
+            });
             const response = await this.httpClient.get(
-                `${this.baseUrl}/subscriptions/resolve`,
+                url,
                 {
                     params: {
                         client_id: clientId,
@@ -30,11 +41,26 @@ export class SubscriptionResolverHttpAdapter
                 }
             );
 
+            logger.info(logBanner('RESPONSE FROM SUBS'));
+            logger.info('Calling subscriptions service', {
+                url,
+                method: 'GET',
+                response: response,
+            });
+
             if (response.status === 404) {
+                logger.error('no subscription found', {
+                    clientId: clientId,
+                    eventType: eventType
+                });
                 return null;
             }
 
             if (response.status !== 200) {
+                logger.error('error from subscription service', {
+                    clientId: clientId,
+                    eventType: eventType
+                });
                 throw new Error(
                     `Subscription service error: ${response.status}`
                 );
