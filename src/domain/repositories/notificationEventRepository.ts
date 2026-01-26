@@ -1,10 +1,10 @@
-import { NotificationEvent } from '../entities/notificationEvent';
-import { NotificationEventState } from '../value-objects/notificationEventState';
+import { NotificationEvent } from '@/domain/entities/notificationEvent';
+import { NotificationEventState } from '@/domain/value-objects/notificationEventState';
 
 export interface NotificationEventRepository {
     save(event: NotificationEvent): Promise<void>;
 
-    findById(
+    findByEventId(
         notificationEventId: string
     ): Promise<NotificationEvent | null>;
 

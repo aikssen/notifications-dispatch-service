@@ -1,5 +1,5 @@
-import { DispatchSource } from '../value-objects/dispatchSource';
-import { DeliveryStatus } from '../value-objects/deliveryStatus';
+import { DispatchSource } from '@/domain/value-objects/dispatchSource';
+import { DeliveryStatus } from '@/domain/value-objects/deliveryStatus';
 
 export class NotificationAttempt {
     constructor(

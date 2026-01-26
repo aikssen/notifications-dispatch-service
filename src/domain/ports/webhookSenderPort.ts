@@ -3,11 +3,6 @@ export interface WebhookResponse {
   body: any;
 }
 
-// export interface WebhookError extends Error {
-//   statusCode?: number;
-//   responseBody?: any;
-// }
-
 export interface WebhookSenderPort {
   send(
     url: string,

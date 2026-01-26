@@ -1,13 +1,14 @@
 import { Pool } from 'pg';
 
-import { NotificationAttemptRepository } from '../../../domain/repositories/notificationAttemptRepository';
-import { NotificationAttempt } from '../../../domain/entities/notificationAttempt';
+import { NotificationAttemptRepository } from '@/domain/repositories/notificationAttemptRepository';
+import { NotificationAttempt } from '@/domain/entities/notificationAttempt';
 
 export class NotificationAttemptPostgresRepository
   implements NotificationAttemptRepository {
 
   constructor(private readonly pool: Pool) {}
 
+  // used as counter for the retry mechasim and max retry strategy
   async getNextAttemptNumber(notificationEventId: string): Promise<number> {
     const result = await this.pool.query(
       `
@@ -21,6 +22,7 @@ export class NotificationAttemptPostgresRepository
     return Number(result.rows[0].next_attempt);
   }
 
+  // save an attempt - webhook call execution
   async save(attempt: NotificationAttempt): Promise<void> {
     await this.pool.query(
       `
@@ -58,6 +60,7 @@ export class NotificationAttemptPostgresRepository
     );
   }
 
+  // get atempt by id
   async findByNotificationEventId(
     notificationEventId: string
   ): Promise<NotificationAttempt[]> {
@@ -89,6 +92,7 @@ export class NotificationAttemptPostgresRepository
     );
   }
 
+  // get the total of atempts by event
   async countByNotificationEventId(
     notificationEventId: string
   ): Promise<number> {

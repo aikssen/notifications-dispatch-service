@@ -5,7 +5,7 @@ import { logBanner } from '@/infrastructure/logging/logBanner';
 import {
     SubscriptionResolverPort,
     ResolvedSubscription,
-} from '../../../domain/ports/subscriptionResolverPort';
+} from '@/domain/ports/subscriptionResolverPort';
 
 // validate if the event can be dispatched, call /subscriptions/resolve
 // validate client_id and event to get the information to send the notification
@@ -25,9 +25,8 @@ export class SubscriptionResolverHttpAdapter
         try {
             const url = `${this.baseUrl}/subscriptions/resolve`
             logger.info(logBanner('CALL SUBS VALIDATION'));
-            logger.info('Calling subscriptions service', {
-                url,
-                method: 'GET'
+            logger.info('getting subscription from', {
+                url
             });
             const response = await this.httpClient.get(
                 url,
@@ -45,7 +44,8 @@ export class SubscriptionResolverHttpAdapter
             logger.info('Calling subscriptions service', {
                 url,
                 method: 'GET',
-                response: response,
+                status: response.status,
+                response: response.data,
             });
 
             if (response.status === 404) {
@@ -65,6 +65,14 @@ export class SubscriptionResolverHttpAdapter
                     `Subscription service error: ${response.status}`
                 );
             }
+
+            logger.info('subscription found', {
+                clientId: clientId,
+                eventType: eventType,
+                webhookUrl: response.data.webhook_url,
+                httpMethod: response.data.http_method,
+                expectedStatus: response.data.expected_status,
+            });
 
             return {
                 webhookUrl: response.data.webhook_url,

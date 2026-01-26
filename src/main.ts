@@ -7,19 +7,20 @@ import { logger } from '@/infrastructure/logging/logger';
 import { logBanner } from '@/infrastructure/logging/logBanner';
 
 // Repositories
-import { NotificationEventPostgresRepository } from './infrastructure/db/postgres/notificationEventPostgresRepository';
-import { NotificationAttemptPostgresRepository } from './infrastructure/db/postgres/notificationAttemptPostgresRepository';
+import { NotificationEventPostgresRepository } from '@/infrastructure/db/postgres/notificationEventPostgresRepository';
+import { NotificationAttemptPostgresRepository } from '@/infrastructure/db/postgres/notificationAttemptPostgresRepository';
 
 // Adapters
-import { SubscriptionResolverHttpAdapter } from './infrastructure/http/subscriptions/subscriptionResolverHttpAdapter';
+import { SubscriptionResolverHttpAdapter } from '@/infrastructure/http/subscriptions/subscriptionResolverHttpAdapter';
 import { WebhookSenderHttpAdapter } from './infrastructure/http/webhook/webhookSenderHttpAdapter';
 
 // Use cases
-import { DispatchNotification } from './application/use-cases/dispatchNotification';
-import { HandleMessageDispatchEvent } from './application/use-cases/handleMessageDispatchEvent';
+import { DispatchNotification } from '@/application/use-cases/dispatchNotification';
+import { IngestNotificationEvent } from '@/application/use-cases/ingestNotificationEvent';
+import { ProcessIncomingNotificationEvent } from '@/application/use-cases/processIncomingNotificationEvent';
 
 // DTO
-import { MessageDispatchEvent } from './application/dto/messageDispatchEvent';
+import { KafkaConsumerAdapter } from '@/interfaces/kafka/kafkaConsumerAdapter';
 
 
 // ------------------------------------------------------------------
@@ -82,6 +83,7 @@ const webhookSender = new WebhookSenderHttpAdapter(
 // ------------------------------------------------------------------
 
 // inject dependecies to dispatcher
+// dispatch will send a notification to a registered wehbook
 const dispatchNotification = new DispatchNotification(
   eventRepository, // DB
   attemptRepository, // DB
@@ -90,11 +92,16 @@ const dispatchNotification = new DispatchNotification(
 );
 
 // inject dependencies to kafka handler
-const handleKafkaDispatchEvent = new HandleMessageDispatchEvent(
-  eventRepository,
-  dispatchNotification
+const ingestNotificationEvent = new IngestNotificationEvent(
+  eventRepository // DB
 );
 
+
+const processIncomingNotificationEvent =
+  new ProcessIncomingNotificationEvent(
+    ingestNotificationEvent,
+    dispatchNotification
+  );
 
 // ------------------------------------------------------------------
 // Kafka setup
@@ -109,52 +116,19 @@ const consumer = kafka.consumer({
   groupId: KAFKA_GROUP_ID,
 });
 
+const kafkaConsumerAdapter = new KafkaConsumerAdapter(
+  consumer,
+  processIncomingNotificationEvent
+);
 
 // ------------------------------------------------------------------
-// Bootstrap (Kafka consumer placeholder)
+// Bootstrap
 // ------------------------------------------------------------------
 
 async function bootstrap() {
   logger.info(logBanner('Notification Dispatch Worker started'));
 
-  await consumer.connect();
-  logger.info(logBanner('Kafka consumer connected'));
-
-  await consumer.subscribe({
-    topic: process.env.KAFKA_TOPIC!,
-    fromBeginning: false,
-  });
-
-  logger.info(logBanner(`Subscribed to topic ${process.env.KAFKA_TOPIC}`));
-
-  await consumer.run({
-    eachMessage: async ({ message }) => {
-      if (!message.value) {
-        logger.warn('⚠️ Received empty Kafka message');
-        return;
-      }
-
-      try {
-        const payload: MessageDispatchEvent = JSON.parse(
-          message.value.toString()
-        );
-
-        logger.info('📥 Kafka message received', {
-          eventId: payload.event_id,
-          clientId: payload.client_id,
-          eventType: payload.event_type,
-          dispatchSource: payload.dispatch_source,
-        });
-
-        await handleKafkaDispatchEvent.execute(payload);
-      } catch (error) {
-        logger.error('❌ Failed to process Kafka message', {
-          error,
-          rawMessage: message.value.toString(),
-        });
-      }
-    },
-  });
+  await kafkaConsumerAdapter.start(process.env.KAFKA_TOPIC!);
 }
 
 bootstrap().catch(err => {

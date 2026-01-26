@@ -1,4 +1,4 @@
-import { NotificationEventState } from '../value-objects/notificationEventState';
+import { NotificationEventState } from '@/domain/value-objects/notificationEventState';
 
 export class NotificationEvent {
   public state: NotificationEventState;

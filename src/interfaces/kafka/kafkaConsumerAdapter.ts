@@ -1,19 +1,57 @@
-// import { ProcessNotificationEvent } from '../../application/use-cases/processNotificationEvent';
+import type { Consumer, EachMessagePayload } from 'kafkajs';
 
-// export class KafkaConsumerAdapter {
-//   constructor(
-//     private readonly processor: ProcessNotificationEvent
-//   ) { }
+import { logger } from "@/infrastructure/logging/logger";
+import { logBanner } from "@/infrastructure/logging/logBanner";
 
-//   async start() {
-//     console.log('Kafka consumer started (mock)');
+import { MessageDispatchEvent } from "@/application/dto/messageDispatchEvent";
+import { ProcessIncomingNotificationEvent } from '@/application/use-cases/processIncomingNotificationEvent';
 
-//     // Simulación de evento
-//     setTimeout(async () => {
-//       await this.processor.execute({
-//         event_type: 'payment.succeed',
-//         client_id: 'demo'
-//       });
-//     }, 3000);
-//   }
-// }
+export class KafkaConsumerAdapter {
+    constructor(
+        private readonly consumer: Consumer,
+        private readonly processIncomingEvent: ProcessIncomingNotificationEvent
+    ) { }
+
+    async start(topic: string) {
+        // connect
+        await this.consumer.connect();
+        logger.info(logBanner('Kafka consumer connected'));
+
+        // subscribe
+        await this.consumer.subscribe({
+            topic: process.env.KAFKA_TOPIC!,
+            fromBeginning: false,
+        });
+        logger.info(logBanner(`Subscribed to topic ${process.env.KAFKA_TOPIC}`));
+
+        await this.consumer.run({
+            eachMessage: async ({ message }: EachMessagePayload) => {
+                if (!message.value) {
+                    logger.warn('⚠️ Received empty Kafka message');
+                    return;
+                }
+
+                try {
+                    // parse raw event into a NotificationEvent
+                    const payload: MessageDispatchEvent = JSON.parse(
+                        message.value.toString()
+                    );
+
+                    logger.info('📥 Kafka message received', {
+                        eventId: payload.event_id,
+                        clientId: payload.client_id,
+                        eventType: payload.event_type,
+                        dispatchSource: payload.dispatch_source,
+                    });
+
+                    await this.processIncomingEvent.execute(payload);
+                } catch (error) {
+                    logger.error('❌ Failed to process Kafka message', {
+                        error,
+                        rawMessage: message.value.toString(),
+                    });
+                }
+            },
+        });
+    }
+}

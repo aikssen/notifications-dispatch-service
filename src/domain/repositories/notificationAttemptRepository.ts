@@ -1,4 +1,4 @@
-import { NotificationAttempt } from '../entities/notificationAttempt';
+import { NotificationAttempt } from '@/domain/entities/notificationAttempt';
 
 export interface NotificationAttemptRepository {
     save(attempt: NotificationAttempt): Promise<void>;

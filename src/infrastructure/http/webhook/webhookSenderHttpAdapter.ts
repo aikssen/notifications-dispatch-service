@@ -5,7 +5,7 @@ import { logBanner } from '@/infrastructure/logging/logBanner';
 import {
     WebhookSenderPort,
     WebhookResponse,
-} from '../../../domain/ports/webhookSenderPort';
+} from '@/domain/ports/webhookSenderPort';
 
 // send notification to the url registered as webhook
 // catch the response to be saved later
@@ -41,7 +41,8 @@ export class WebhookSenderHttpAdapter implements WebhookSenderPort {
             logger.info('respponse from registered webhook', {
                 url,
                 method: method,
-                response: response,
+                statusCode: response.status,
+                body: response.data,
             });
 
             return {

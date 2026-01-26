@@ -1,4 +1,4 @@
-import { DispatchSource } from '../../domain/value-objects/dispatchSource';
+import { DispatchSource } from '@/domain/value-objects/dispatchSource';
 
 export interface MessageDispatchEvent {
   event_id: string;
