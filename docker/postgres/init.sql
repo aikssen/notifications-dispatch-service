@@ -7,7 +7,10 @@ CREATE TABLE subscriptions (
     event_type        VARCHAR(100) NOT NULL,
     status            VARCHAR(20) NOT NULL DEFAULT 'active',
     created_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
-    updated_at        TIMESTAMPTZ NOT NULL DEFAULT now()
+    updated_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
+
+    CONSTRAINT uq_subscriptions_client_event
+        UNIQUE (client_id, event_type)
 );
 
 -- Add indixes
@@ -30,20 +33,20 @@ CREATE TABLE notification_events (
     event_payload JSONB NOT NULL,
     state         VARCHAR(20) NOT NULL,
     created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
-    updated_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+    updated_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+
+    CONSTRAINT uq_notification_events_event_id
+        UNIQUE (event_id),
+
+    CONSTRAINT chk_notification_event_state
+        CHECK (state IN (
+            'PENDING',
+            'DELIVERING',
+            'RETRYING',
+            'DELIVERED',
+            'FAILED'
+        ))
 );
-
--- Add constrains
-
-ALTER TABLE notification_events
-ADD CONSTRAINT chk_notification_event_state
-CHECK (state IN (
-    'PENDING',
-    'DELIVERING',
-    'RETRYING',
-    'DELIVERED',
-    'FAILED'
-));
 
 -- Add indixes
 
@@ -77,28 +80,18 @@ CREATE TABLE notification_attempts (
     CONSTRAINT fk_notification_event
         FOREIGN KEY (notification_event_id)
         REFERENCES notification_events (id)
-        ON DELETE CASCADE
+        ON DELETE CASCADE,
+
+    CONSTRAINT chk_notification_attempt_status
+        CHECK (status IN ('SUCCESS', 'FAILED')),
+
+    CONSTRAINT chk_notification_attempt_dispatch_source
+        CHECK (dispatch_source IN (
+            'SYSTEM',
+            'RETRY_SERVICE',
+            'SELF_SERVICE'
+        ))
 );
-
-
--- Important constrains
-
-ALTER TABLE notification_attempts
-ADD CONSTRAINT chk_notification_attempt_status
-CHECK (status IN ('SUCCESS', 'FAILED'));
-
-ALTER TABLE notification_attempts
-ADD CONSTRAINT chk_notification_attempt_dispatch_source
-CHECK (dispatch_source IN (
-    'SYSTEM',
-    'RETRY_SERVICE',
-    'SELF_SERVICE'
-));
-
-
-
-
--- Add global indixes
 
 CREATE INDEX idx_attempts_notification_event_id
     ON notification_attempts (notification_event_id);

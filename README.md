@@ -133,6 +133,93 @@ The service will:
 - Start consuming events
 - Log processing steps and outcomes
 
+## 🧪 Using the Subscriptions Mock Server (Local Development)
+
+For local development and evaluation, this service is designed to work together with the **Subscriptions Mock Server**.
+
+The mock server replaces:
+- The real Subscriptions Service
+- External client webhooks
+- Manual Kafka producers
+
+This allows running the full notification dispatch flow **locally and deterministically**, without external dependencies.
+
+---
+
+### 🔌 What the Mock Server Provides
+
+The mock server exposes:
+
+- **`GET /subscriptions/resolve`**  
+  Resolves subscriptions by `client_id` and `event_type` (backed by PostgreSQL)
+
+- **`POST /subscriptions/webhook`**  
+  Acts as a test webhook endpoint  
+  Responds randomly with:
+  - `200 OK` → successful delivery
+  - `500 Internal Server Error` → failed delivery (retry scenarios)
+
+- **`POST /subscriptions/kafka`**  
+  Publishes raw events to Kafka  
+  Used to trigger the dispatch workflow end-to-end
+
+---
+
+### ⚙️ Required Configuration
+
+To use the mock server, configure the following environment variables in the **dispatch-service**:
+
+```env
+SUBSCRIPTIONS_BASE_URL=http://localhost:3001
+```
+
+Kafka and PostgreSQL must also be running:
+```
+KAFKA_BROKERS=localhost:9092
+DATABASE_URL=postgresql://notifications_user:notifications_pass@localhost:5432/notifications
+```
+
+### ▶️ Recommended Local Startup Order
+1.	Start infrastructure services:
+  - PostgreSQL (Docker)
+  - Kafka (Docker)
+2.	Start the Subscriptions Mock Serve
+```
+cd notifications-subscription-service
+pnpm run dev
+```
+3.	Start the Notifications Dispatch Service
+```
+cd notifications-dispatch-service
+pnpm run dev
+```
+4.	Publish a test event:
+```
+POST http://localhost:3001/subscriptions/kafka
+```
+
+### 🔁 End-to-End Flow (Local)
+```
+POST /subscriptions/kafka
+        ↓
+Kafka topic: notifications.dispatch
+        ↓
+dispatch-service consumes event
+        ↓
+notification_event persisted
+        ↓
+subscription resolved via mock server
+        ↓
+webhook invoked (random success/failure)
+        ↓
+notification_attempt persisted
+```
+
+### 📌 Notes
+- Webhook failures are intentional and used to validate retry and failure handling
+- All interactions are logged for observability
+- The mock server is not intended for production use
+
  ## Logging
 
 Logs are emitted in structured JSON format and include:
