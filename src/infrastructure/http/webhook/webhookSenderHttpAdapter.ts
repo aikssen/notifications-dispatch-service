@@ -5,7 +5,7 @@ import { logBanner } from '@/infrastructure/logging/logBanner';
 import {
     WebhookSenderPort,
     WebhookResponse,
-} from '@/domain/ports/webhookSenderPort';
+} from '@/application/ports/webhookSenderPort';
 
 // send notification to the url registered as webhook
 // catch the response to be saved later

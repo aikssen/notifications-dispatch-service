@@ -20,7 +20,7 @@ import { IngestNotificationEvent } from '@/application/use-cases/ingestNotificat
 import { ProcessIncomingNotificationEvent } from '@/application/use-cases/processIncomingNotificationEvent';
 
 // DTO
-import { KafkaConsumerAdapter } from '@/interfaces/kafka/kafkaConsumerAdapter';
+import { KafkaConsumerAdapter } from '@/infrastructure/messaging/kafkaConsumerAdapter';
 
 
 // ------------------------------------------------------------------

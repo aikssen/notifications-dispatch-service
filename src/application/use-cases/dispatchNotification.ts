@@ -3,11 +3,11 @@ import { logger } from '@/infrastructure/logging/logger';
 
 import { NotificationEventRepository } from '@/domain/repositories/notificationEventRepository';
 import { NotificationAttemptRepository } from '@/domain/repositories/notificationAttemptRepository';
-import { WebhookSenderPort } from '@/domain/ports/webhookSenderPort';
+import { WebhookSenderPort } from '@/application/ports/webhookSenderPort';
 import { NotificationAttempt } from '@/domain/entities/notificationAttempt';
 import { NotificationEventState } from '@/domain/value-objects/notificationEventState';
 import { DispatchNotificationCommand } from '../dto/dispatchNotificationCommand';
-import { SubscriptionResolverPort } from '@/domain/ports/subscriptionResolverPort';
+import { SubscriptionResolverPort } from '@/application/ports/subscriptionResolverPort';
 import { DeliveryStatus } from '@/domain/value-objects/deliveryStatus';
 
 export class DispatchNotification {
@@ -17,6 +17,33 @@ export class DispatchNotification {
         private readonly subscriptionResolver: SubscriptionResolverPort,
         private readonly webhookSender: WebhookSenderPort
     ) { }
+
+    private buildAttempt(params: {
+        eventId: string;
+        attemptNumber: number;
+        dispatchSource: any;
+        webhookUrl: string;
+        method: string;
+        payload: object;
+        status: DeliveryStatus;
+        responseStatus?: number;
+        responseBody?: unknown;
+        errorMessage?: string;
+    }): NotificationAttempt {
+        return new NotificationAttempt(
+            randomUUID(),
+            params.eventId,
+            params.attemptNumber,
+            params.dispatchSource,
+            params.status,
+            params.webhookUrl,
+            params.method,
+            params.payload,
+            params.responseStatus,
+            params.responseBody,
+            params.errorMessage
+        );
+    }
 
     async execute(command: DispatchNotificationCommand): Promise<void> {
         // get event by id from the database
@@ -72,54 +99,64 @@ export class DispatchNotification {
                 }
             );
 
-            // prepate atempt to be saved
-            const attempt = new NotificationAttempt(
-                randomUUID(),
-                event.id,
+            logger.debug('response from webhook', {
+                response: response
+            })
+
+            const isSuccess =
+                response.statusCode >= 200 && response.statusCode < 300;
+
+            // prepare atempt to be saved
+            const attempt = this.buildAttempt({
+                eventId: event.id,
                 attemptNumber,
-                command.dispatchSource,
-                DeliveryStatus.SUCCESS,
-                subscription.webhookUrl,
-                subscription.httpMethod,
-                event.eventPayload,
-                response.statusCode,
-                response.body
-            );
+                dispatchSource: command.dispatchSource,
+                webhookUrl: subscription.webhookUrl,
+                method: subscription.httpMethod,
+                payload: event.eventPayload,
+                status: isSuccess ? DeliveryStatus.SUCCESS : DeliveryStatus.FAILED,
+                responseStatus: response.statusCode,
+                responseBody: response.body,
+                errorMessage: isSuccess ? undefined : 'Non-success HTTP response',
+            });
 
             // save atempt and update event global state 
             await this.attemptRepository.save(attempt);
             await this.eventRepository.updateState(
                 event.id,
-                NotificationEventState.DELIVERED
+                isSuccess
+                    ? NotificationEventState.DELIVERED
+                    : NotificationEventState.PENDING
             );
-            logger.info('atempt executed and saved into the database - DELIVERED', {
-                attempt: attempt,
-            })
+
+            logger.info(
+                isSuccess
+                    ? 'attempt executed successfully - DELIVERED'
+                    : 'attempt failed with HTTP error - PENDING',
+                { attempt }
+            );
         } catch (error: any) {
-            const attempt = new NotificationAttempt(
-                randomUUID(),
-                event.id,
+            const attempt = this.buildAttempt({
+                eventId: event.id,
                 attemptNumber,
-                command.dispatchSource,
-                DeliveryStatus.FAILED,
-                subscription.webhookUrl,
-                subscription.httpMethod,
-                event.eventPayload,
-                error?.statusCode,
-                error?.body,
-                error?.message
-            );
+                dispatchSource: command.dispatchSource,
+                webhookUrl: subscription.webhookUrl,
+                method: subscription.httpMethod,
+                payload: event.eventPayload,
+                status: DeliveryStatus.FAILED,
+                responseStatus: error?.statusCode,
+                responseBody: error?.responseBody,
+                errorMessage: error?.message ?? 'Unknown webhook error',
+            });
 
             // save atempt and update event global state 
             await this.attemptRepository.save(attempt);
             await this.eventRepository.updateState(
                 event.id,
-                NotificationEventState.FAILED
+                NotificationEventState.PENDING
             );
 
-            logger.info('attempt executed and saved into the database - FAILED', {
-                attempt: attempt,
-            })
+            logger.error('attempt failed due to technical error - PENDING', { attempt });
         }
     }
 }

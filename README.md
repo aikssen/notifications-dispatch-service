@@ -62,6 +62,7 @@ The service follows:
 src/
 ├── application/
 │   ├── dto/
+│   ├── ports/
 │   └── use-cases/
 ├── domain/
 │   ├── entities/
@@ -70,10 +71,9 @@ src/
 ├── infrastructure/
 │   ├── db/
 │   ├── http/
-│   └── logging/
-├── interfaces/
-│   └── kafka/
-├── main.ts
+│   ├── logging/
+│   └── messaging/
+└── main.ts
 ```
 
 ---

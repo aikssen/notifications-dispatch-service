@@ -5,7 +5,7 @@ import { logBanner } from '@/infrastructure/logging/logBanner';
 import {
     SubscriptionResolverPort,
     ResolvedSubscription,
-} from '@/domain/ports/subscriptionResolverPort';
+} from '@/application/ports/subscriptionResolverPort';
 
 // validate if the event can be dispatched, call /subscriptions/resolve
 // validate client_id and event to get the information to send the notification

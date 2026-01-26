@@ -3,6 +3,7 @@ import { Pool } from 'pg';
 import { NotificationEventRepository } from '@/domain/repositories/notificationEventRepository';
 import { NotificationEvent } from '@/domain/entities/notificationEvent';
 import { NotificationEventState } from '@/domain/value-objects/notificationEventState';
+import { logger } from '@/infrastructure/logging/logger';
 
 export class NotificationEventPostgresRepository
   implements NotificationEventRepository {
