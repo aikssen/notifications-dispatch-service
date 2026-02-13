@@ -13,10 +13,6 @@ export class ProcessIncomingNotificationEvent {
     const notificationEvent =
       await this.ingestNotificationEvent.execute(message);
 
-    if (!notificationEvent.canBeDispatched()) {
-      return;
-    }
-
     // Dispatch
     await this.dispatchNotification.execute({
       notificationEventId: notificationEvent.eventId,

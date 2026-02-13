@@ -75,7 +75,9 @@ const subscriptionResolver = new SubscriptionResolverHttpAdapter(
 
 // init webhook configuration
 const webhookSender = new WebhookSenderHttpAdapter(
-  Number(process.env.HTTP_TIMEOUT_MS ?? 5000)
+  Number(process.env.WEBHOOK_TIMEOUT_MS ?? 5000),
+  Number(process.env.WEBHOOK_MAX_RETRIES ?? 3),
+  Number(process.env.WEBHOOK_RETRY_DELAY_MS ?? 500)
 );
 
 // ------------------------------------------------------------------
@@ -132,6 +134,6 @@ async function bootstrap() {
 }
 
 bootstrap().catch(err => {
-  console.error('❌ Fatal error', err);
+  console.error('Fatal error', err);
   process.exit(1);
 });

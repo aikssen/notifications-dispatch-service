@@ -59,11 +59,11 @@ export class DispatchNotification {
         // PENDING - as it was create coming from kafka
         // RETRYING - if it was requeue
         if (!event || !event.canBeDispatched()) {
-            logger.info('event can\'t be dispached', {
+            logger.info('NotificicationEvent is not suitable for dispatch, incorrect state', {
                 eventId: event?.eventId,
                 clientId: event?.clientId,
                 eventType: event?.eventType,
-                payload: event?.eventPayload
+                eventState: event?.state
             })
             return;
         }
