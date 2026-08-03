@@ -2,6 +2,7 @@ import { Pool } from 'pg';
 
 import { NotificationAttemptRepository } from '@/domain/repositories/notificationAttemptRepository';
 import { NotificationAttempt } from '@/domain/entities/notificationAttempt';
+import { NotificationEventState } from '@/domain/value-objects/notificationEventState';
 
 export class NotificationAttemptPostgresRepository
   implements NotificationAttemptRepository {
@@ -9,7 +10,10 @@ export class NotificationAttemptPostgresRepository
   constructor(private readonly pool: Pool) {}
 
   // Serializes attempt numbering per event and persists the attempt atomically.
-  async save(attempt: NotificationAttempt): Promise<void> {
+  async saveWithEventState(
+    attempt: NotificationAttempt,
+    eventState: NotificationEventState
+  ): Promise<void> {
     const client = await this.pool.connect();
 
     try {
@@ -67,6 +71,15 @@ export class NotificationAttemptPostgresRepository
           attempt.errorMessage ?? null,
           attempt.attemptedAt,
         ]
+      );
+
+      await client.query(
+        `
+        UPDATE notification_events
+        SET state = $2, updated_at = now()
+        WHERE id = $1
+        `,
+        [attempt.notificationEventId, eventState]
       );
 
       await client.query('COMMIT');

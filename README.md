@@ -155,9 +155,9 @@ The mock server exposes:
 
 - **`POST /subscriptions/webhook`**  
   Acts as a test webhook endpoint  
-  Responds randomly with:
-  - `200 OK` → successful delivery
-  - `500 Internal Server Error` → failed delivery (retry scenarios)
+  Uses a deterministic query parameter:
+  - `?status=200` → successful delivery
+  - `?status=500` → failed delivery (retry scenarios)
 
 - **`POST /subscriptions/kafka`**  
   Publishes raw events to Kafka  
@@ -213,7 +213,7 @@ notification_event persisted
         ↓
 subscription resolved via mock server
         ↓
-webhook invoked (random success/failure)
+webhook invoked with the configured deterministic status
         ↓
 notification_attempt persisted
 ```

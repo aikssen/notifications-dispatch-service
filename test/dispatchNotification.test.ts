@@ -20,7 +20,8 @@ const event = new NotificationEvent(
 
 function createUseCase(
   webhookSender: WebhookSenderPort,
-  expectedStatus = 200
+  expectedStatus = 200,
+  hasSubscription = true
 ) {
   const savedAttempts: NotificationAttempt[] = [];
   const stateUpdates: NotificationEventState[] = [];
@@ -34,9 +35,10 @@ function createUseCase(
   };
 
   const attemptRepository: NotificationAttemptRepository = {
-    save: async attempt => {
+    saveWithEventState: async (attempt, eventState) => {
       attempt.assignAttemptNumber(savedAttempts.length + 1);
       savedAttempts.push(attempt);
+      stateUpdates.push(eventState);
     },
     findByNotificationEventId: async () => [],
     countByNotificationEventId: async () => 0,
@@ -46,11 +48,14 @@ function createUseCase(
     eventRepository,
     attemptRepository,
     {
-      resolve: async () => ({
-        webhookUrl: 'https://example.com/webhook',
-        httpMethod: 'POST',
-        expectedStatus,
-      }),
+      resolve: async () =>
+        hasSubscription
+          ? {
+              webhookUrl: 'https://example.com/webhook',
+              httpMethod: 'POST',
+              expectedStatus,
+            }
+          : null,
     },
     webhookSender
   );
@@ -61,7 +66,11 @@ function createUseCase(
 test('marks the event as FAILED when the webhook exhausts its retries', async () => {
   const { useCase, savedAttempts, stateUpdates } = createUseCase({
     send: async () => {
-      throw new Error('Webhook failed after max retries');
+      const error = new Error('Webhook failed after max retries') as Error & {
+        body: unknown;
+      };
+      error.body = { error: 'unavailable' };
+      throw error;
     },
   });
 
@@ -72,6 +81,7 @@ test('marks the event as FAILED when the webhook exhausts its retries', async ()
 
   assert.equal(savedAttempts.length, 1);
   assert.equal(savedAttempts[0].status, 'FAILED');
+  assert.deepEqual(savedAttempts[0].responseBody, { error: 'unavailable' });
   assert.deepEqual(stateUpdates, [NotificationEventState.FAILED]);
 });
 
@@ -125,5 +135,21 @@ test('marks the event as FAILED when a 2xx response differs from expectedStatus'
     savedAttempts[0].errorMessage,
     'Unexpected HTTP status: expected 200, received 201'
   );
+  assert.deepEqual(stateUpdates, [NotificationEventState.FAILED]);
+});
+
+test('marks the event as FAILED when no subscription exists', async () => {
+  const { useCase, savedAttempts, stateUpdates } = createUseCase(
+    { send: async () => ({ statusCode: 200, body: {} }) },
+    200,
+    false
+  );
+
+  await useCase.execute({
+    notificationEventId: event.eventId,
+    dispatchSource: DispatchSource.SYSTEM,
+  });
+
+  assert.equal(savedAttempts.length, 0);
   assert.deepEqual(stateUpdates, [NotificationEventState.FAILED]);
 });

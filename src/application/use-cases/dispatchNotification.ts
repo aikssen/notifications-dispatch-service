@@ -3,7 +3,10 @@ import { logger } from '@/infrastructure/logging/logger';
 
 import { NotificationEventRepository } from '@/domain/repositories/notificationEventRepository';
 import { NotificationAttemptRepository } from '@/domain/repositories/notificationAttemptRepository';
-import { WebhookSenderPort } from '@/application/ports/webhookSenderPort';
+import {
+    WebhookResponse,
+    WebhookSenderPort,
+} from '@/application/ports/webhookSenderPort';
 import { NotificationAttempt } from '@/domain/entities/notificationAttempt';
 import { NotificationEventState } from '@/domain/value-objects/notificationEventState';
 import { DispatchNotificationCommand } from '../dto/dispatchNotificationCommand';
@@ -75,15 +78,20 @@ export class DispatchNotification {
         );
 
         if (!subscription) {
-            // No subscription → nothing to dispatch
-            logger.error('no event subscription found')
+            await this.eventRepository.updateState(
+                event.id,
+                NotificationEventState.FAILED
+            );
+            logger.error('no event subscription found - FAILED')
             return;
         }
 
         logger.info('event subscription validated')
 
+        let response: WebhookResponse;
+
         try {
-            const response = await this.webhookSender.send(
+            response = await this.webhookSender.send(
                 subscription.webhookUrl,
                 subscription.httpMethod,
                 event.eventPayload,
@@ -95,43 +103,6 @@ export class DispatchNotification {
                 }
             );
 
-            logger.debug('response from webhook', {
-                response: response
-            })
-
-            const isSuccess =
-                response.statusCode === subscription.expectedStatus;
-
-            // prepare atempt to be saved
-            const attempt = this.buildAttempt({
-                eventId: event.id,
-                dispatchSource: command.dispatchSource,
-                webhookUrl: subscription.webhookUrl,
-                method: subscription.httpMethod,
-                payload: event.eventPayload,
-                status: isSuccess ? DeliveryStatus.SUCCESS : DeliveryStatus.FAILED,
-                responseStatus: response.statusCode,
-                responseBody: response.body,
-                errorMessage: isSuccess
-                    ? undefined
-                    : `Unexpected HTTP status: expected ${subscription.expectedStatus}, received ${response.statusCode}`,
-            });
-
-            // save atempt and update event global state 
-            await this.attemptRepository.save(attempt);
-            await this.eventRepository.updateState(
-                event.id,
-                isSuccess
-                    ? NotificationEventState.DELIVERED
-                    : NotificationEventState.FAILED
-            );
-
-            logger.info(
-                isSuccess
-                    ? 'attempt executed successfully - DELIVERED'
-                    : 'attempt failed with HTTP error - FAILED',
-                { attempt }
-            );
         } catch (error: any) {
             const attempt = this.buildAttempt({
                 eventId: event.id,
@@ -141,18 +112,47 @@ export class DispatchNotification {
                 payload: event.eventPayload,
                 status: DeliveryStatus.FAILED,
                 responseStatus: error?.statusCode,
-                responseBody: error?.responseBody,
+                responseBody: error?.body ?? error?.responseBody,
                 errorMessage: error?.message ?? 'Unknown webhook error',
             });
 
-            // save atempt and update event global state 
-            await this.attemptRepository.save(attempt);
-            await this.eventRepository.updateState(
-                event.id,
+            await this.attemptRepository.saveWithEventState(
+                attempt,
                 NotificationEventState.FAILED
             );
 
             logger.error('attempt failed due to technical error - FAILED', { attempt });
+            return;
         }
+
+        logger.debug('response from webhook', { response });
+
+        const isSuccess =
+            response.statusCode === subscription.expectedStatus;
+        const eventState = isSuccess
+            ? NotificationEventState.DELIVERED
+            : NotificationEventState.FAILED;
+        const attempt = this.buildAttempt({
+            eventId: event.id,
+            dispatchSource: command.dispatchSource,
+            webhookUrl: subscription.webhookUrl,
+            method: subscription.httpMethod,
+            payload: event.eventPayload,
+            status: isSuccess ? DeliveryStatus.SUCCESS : DeliveryStatus.FAILED,
+            responseStatus: response.statusCode,
+            responseBody: response.body,
+            errorMessage: isSuccess
+                ? undefined
+                : `Unexpected HTTP status: expected ${subscription.expectedStatus}, received ${response.statusCode}`,
+        });
+
+        await this.attemptRepository.saveWithEventState(attempt, eventState);
+
+        logger.info(
+            isSuccess
+                ? 'attempt executed successfully - DELIVERED'
+                : 'attempt failed with HTTP error - FAILED',
+            { attempt }
+        );
     }
 }

@@ -4,6 +4,7 @@ import { logger } from "@/infrastructure/logging/logger";
 import { logBanner } from "@/infrastructure/logging/logBanner";
 
 import { MessageDispatchEvent } from "@/application/dto/messageDispatchEvent";
+import { parseMessageDispatchEvent } from '@/application/dto/parseMessageDispatchEvent';
 import { ProcessIncomingNotificationEvent } from '@/application/use-cases/processIncomingNotificationEvent';
 
 export class KafkaConsumerAdapter {
@@ -19,10 +20,10 @@ export class KafkaConsumerAdapter {
 
         // subscribe
         await this.consumer.subscribe({
-            topic: process.env.KAFKA_TOPIC!,
+            topic,
             fromBeginning: false,
         });
-        logger.info(logBanner(`Subscribed to topic ${process.env.KAFKA_TOPIC}`));
+        logger.info(logBanner(`Subscribed to topic ${topic}`));
 
         await this.consumer.run({
             eachMessage: async ({ message }: EachMessagePayload) => {
@@ -33,8 +34,8 @@ export class KafkaConsumerAdapter {
 
                 try {
                     // parse raw event into a NotificationEvent
-                    const payload: MessageDispatchEvent = JSON.parse(
-                        message.value.toString()
+                    const payload: MessageDispatchEvent = parseMessageDispatchEvent(
+                        JSON.parse(message.value.toString())
                     );
 
                     logger.info('📥 Kafka message received', {

@@ -5,6 +5,7 @@ import type { Pool } from 'pg';
 import { NotificationAttempt } from '@/domain/entities/notificationAttempt';
 import { DeliveryStatus } from '@/domain/value-objects/deliveryStatus';
 import { DispatchSource } from '@/domain/value-objects/dispatchSource';
+import { NotificationEventState } from '@/domain/value-objects/notificationEventState';
 import { NotificationAttemptPostgresRepository } from '@/infrastructure/db/postgres/notificationAttemptPostgresRepository';
 
 function createAttempt(): NotificationAttempt {
@@ -45,14 +46,22 @@ test('locks the event and assigns attempt_number inside one transaction', async 
   const repository = new NotificationAttemptPostgresRepository(pool);
   const attempt = createAttempt();
 
-  await repository.save(attempt);
+  await repository.saveWithEventState(
+    attempt,
+    NotificationEventState.DELIVERED
+  );
 
   assert.equal(queries[0].text, 'BEGIN');
   assert.match(queries[1].text, /FOR UPDATE/);
   assert.match(queries[2].text, /MAX\(attempt_number\)/);
   assert.match(queries[3].text, /INSERT INTO notification_attempts/);
   assert.equal(queries[3].values?.[2], 2);
-  assert.equal(queries[4].text, 'COMMIT');
+  assert.match(queries[4].text, /UPDATE notification_events/);
+  assert.deepEqual(queries[4].values, [
+    attempt.notificationEventId,
+    NotificationEventState.DELIVERED,
+  ]);
+  assert.equal(queries[5].text, 'COMMIT');
   assert.equal(attempt.attemptNumber, 2);
   assert.equal(released, true);
 });
@@ -69,7 +78,7 @@ test('rolls back and releases the client when persistence fails', async () => {
         return { rows: [{ next_attempt: 1 }] };
       }
 
-      if (text.includes('INSERT INTO notification_attempts')) {
+      if (text.includes('UPDATE notification_events')) {
         throw persistenceError;
       }
 
@@ -85,7 +94,10 @@ test('rolls back and releases the client when persistence fails', async () => {
   const repository = new NotificationAttemptPostgresRepository(pool);
   const attempt = createAttempt();
 
-  await assert.rejects(repository.save(attempt), error => error === persistenceError);
+  await assert.rejects(
+    repository.saveWithEventState(attempt, NotificationEventState.DELIVERED),
+    error => error === persistenceError
+  );
 
   assert.equal(queries.at(-1), 'ROLLBACK');
   assert.equal(attempt.attemptNumber, null);
