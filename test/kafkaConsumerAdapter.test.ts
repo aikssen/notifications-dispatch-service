@@ -8,6 +8,7 @@ import type { ProcessIncomingNotificationEvent } from '@/application/use-cases/p
 test('propagates message processing errors to KafkaJS', async () => {
   const processingError = new Error('database unavailable');
   let subscribedTopic: string | undefined;
+  let disconnected = false;
   let eachMessage:
     | ((payload: EachMessagePayload) => Promise<void>)
     | undefined;
@@ -18,6 +19,9 @@ test('propagates message processing errors to KafkaJS', async () => {
     },
     run: async (config: { eachMessage: typeof eachMessage }) => {
       eachMessage = config.eachMessage;
+    },
+    disconnect: async () => {
+      disconnected = true;
     },
   } as unknown as Consumer;
   const processIncomingEvent = {
@@ -57,4 +61,7 @@ test('propagates message processing errors to KafkaJS', async () => {
     }),
     error => error === processingError
   );
+
+  await adapter.stop();
+  assert.equal(disconnected, true);
 });

@@ -143,6 +143,43 @@ async function bootstrap() {
   await kafkaConsumerAdapter.start(process.env.KAFKA_TOPIC!);
 }
 
+let shuttingDown = false;
+
+async function shutdown(signal: NodeJS.Signals): Promise<void> {
+  if (shuttingDown) return;
+  shuttingDown = true;
+
+  logger.info(`Received ${signal}, shutting down`);
+
+  let exitCode = 0;
+
+  try {
+    await kafkaConsumerAdapter.stop();
+  } catch (error) {
+    exitCode = 1;
+    logger.error('Failed to disconnect Kafka consumer', { error });
+  }
+
+  try {
+    await postgresPool.end();
+  } catch (error) {
+    exitCode = 1;
+    logger.error('Failed to close PostgreSQL pool', { error });
+  }
+
+  if (exitCode === 0) {
+    logger.info('Dispatch service stopped');
+  }
+
+  process.exitCode = exitCode;
+}
+
+for (const signal of ['SIGINT', 'SIGTERM'] as const) {
+  process.once(signal, () => {
+    void shutdown(signal);
+  });
+}
+
 bootstrap().catch(err => {
   console.error('Fatal error', err);
   process.exit(1);

@@ -293,6 +293,7 @@ This makes the service suitable for aggregation in systems like Datadog, ELK, or
 - Delivery failures are persisted for retry processing
 - Synchronous retries are handled at HTTP level
 - Asynchronous retries are expected to be handled by a separate retry service
+- `SIGINT` and `SIGTERM` disconnect the Kafka consumer and close PostgreSQL
 
 
 ## Non-goals
@@ -306,7 +307,6 @@ This makes the service suitable for aggregation in systems like Datadog, ELK, or
 - Add dead-letter queue (DLQ) support
 - Metrics and tracing (OpenTelemetry)
 - Configurable retry policies
-- Graceful shutdown handling for Kafka consumers
 
 ## License
 

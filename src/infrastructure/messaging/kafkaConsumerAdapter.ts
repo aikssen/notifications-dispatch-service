@@ -56,4 +56,8 @@ export class KafkaConsumerAdapter {
             },
         });
     }
+
+    async stop(): Promise<void> {
+        await this.consumer.disconnect();
+    }
 }
