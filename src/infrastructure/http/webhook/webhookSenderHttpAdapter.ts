@@ -63,10 +63,10 @@ export class WebhookSenderHttpAdapter implements WebhookSenderPort {
 
         // 4xx → no retry
         if (response.status >= 400 && response.status < 500) {
-          const error: any = new Error('Webhook returned client error');
-          error.statusCode = response.status;
-          error.body = response.data;
-          throw error;
+          return {
+            statusCode: response.status,
+            body: response.data,
+          };
         }
 
         // 5xx → retry

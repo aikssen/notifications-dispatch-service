@@ -104,7 +104,7 @@ export class DispatchNotification {
             })
 
             const isSuccess =
-                response.statusCode >= 200 && response.statusCode < 300;
+                response.statusCode === subscription.expectedStatus;
 
             // prepare atempt to be saved
             const attempt = this.buildAttempt({
@@ -117,7 +117,9 @@ export class DispatchNotification {
                 status: isSuccess ? DeliveryStatus.SUCCESS : DeliveryStatus.FAILED,
                 responseStatus: response.statusCode,
                 responseBody: response.body,
-                errorMessage: isSuccess ? undefined : 'Non-success HTTP response',
+                errorMessage: isSuccess
+                    ? undefined
+                    : `Unexpected HTTP status: expected ${subscription.expectedStatus}, received ${response.statusCode}`,
             });
 
             // save atempt and update event global state 
@@ -126,13 +128,13 @@ export class DispatchNotification {
                 event.id,
                 isSuccess
                     ? NotificationEventState.DELIVERED
-                    : NotificationEventState.PENDING
+                    : NotificationEventState.FAILED
             );
 
             logger.info(
                 isSuccess
                     ? 'attempt executed successfully - DELIVERED'
-                    : 'attempt failed with HTTP error - PENDING',
+                    : 'attempt failed with HTTP error - FAILED',
                 { attempt }
             );
         } catch (error: any) {
@@ -153,10 +155,10 @@ export class DispatchNotification {
             await this.attemptRepository.save(attempt);
             await this.eventRepository.updateState(
                 event.id,
-                NotificationEventState.PENDING
+                NotificationEventState.FAILED
             );
 
-            logger.error('attempt failed due to technical error - PENDING', { attempt });
+            logger.error('attempt failed due to technical error - FAILED', { attempt });
         }
     }
 }

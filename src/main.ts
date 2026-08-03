@@ -29,7 +29,6 @@ import { KafkaConsumerAdapter } from '@/infrastructure/messaging/kafkaConsumerAd
 
 logger.info(logBanner('STARTING DISPATCH SERVICE'));
 logger.debug(`SUBSCRIPTIONS_BASE_URL=${process.env.SUBSCRIPTIONS_BASE_URL}`);
-logger.debug(`DATABASE_URL=${process.env.DATABASE_URL}`);
 logger.debug(`KAFKA_BROKERS=${process.env.KAFKA_BROKERS}`);
 logger.debug(`KAFKA_TOPIC=${process.env.KAFKA_TOPIC}`);
 logger.debug(`KAFKA_GROUP_ID=${process.env.KAFKA_GROUP_ID}`);
