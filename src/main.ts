@@ -13,6 +13,7 @@ import { NotificationAttemptPostgresRepository } from '@/infrastructure/db/postg
 // Adapters
 import { SubscriptionResolverHttpAdapter } from '@/infrastructure/http/subscriptions/subscriptionResolverHttpAdapter';
 import { WebhookSenderHttpAdapter } from './infrastructure/http/webhook/webhookSenderHttpAdapter';
+import { WebhookTargetValidator } from '@/infrastructure/http/webhook/webhookTargetValidator';
 
 // Use cases
 import { DispatchNotification } from '@/application/use-cases/dispatchNotification';
@@ -76,7 +77,17 @@ const subscriptionResolver = new SubscriptionResolverHttpAdapter(
 const webhookSender = new WebhookSenderHttpAdapter(
   Number(process.env.WEBHOOK_TIMEOUT_MS ?? 5000),
   Number(process.env.WEBHOOK_MAX_RETRIES ?? 3),
-  Number(process.env.WEBHOOK_RETRY_DELAY_MS ?? 500)
+  Number(process.env.WEBHOOK_RETRY_DELAY_MS ?? 500),
+  undefined,
+  new WebhookTargetValidator({
+    allowedHosts: process.env.WEBHOOK_ALLOWED_HOSTS
+      ?.split(',')
+      .map(host => host.trim())
+      .filter(Boolean),
+    allowUnsafeTargets:
+      process.env.NODE_ENV !== 'production' &&
+      process.env.WEBHOOK_ALLOW_UNSAFE_TARGETS === 'true',
+  })
 );
 
 // ------------------------------------------------------------------

@@ -171,7 +171,10 @@ To use the mock server, configure the following environment variables in the **d
 
 ```env
 SUBSCRIPTIONS_BASE_URL=http://localhost:3001
+WEBHOOK_ALLOW_UNSAFE_TARGETS=true
 ```
+
+`WEBHOOK_ALLOW_UNSAFE_TARGETS` is only honored outside production and is required for the local HTTP webhook mock. Production webhook delivery requires HTTPS, an exact hostname allowlist through `WEBHOOK_ALLOWED_HOSTS`, and does not follow redirects.
 
 Kafka and PostgreSQL must also be running:
 ```

@@ -6,6 +6,10 @@ import {
     WebhookSenderPort,
     WebhookResponse,
 } from '@/application/ports/webhookSenderPort';
+import {
+  WebhookTargetValidator,
+  WebhookTargetValidatorPort,
+} from '@/infrastructure/http/webhook/webhookTargetValidator';
 
 const sleep = (ms: number): Promise<void> =>
   new Promise(resolve => setTimeout(resolve, ms));
@@ -17,7 +21,9 @@ export class WebhookSenderHttpAdapter implements WebhookSenderPort {
     private readonly timeoutMs: number,
     private readonly maxRetries: number = 3,
     private readonly retryDelayMs: number = 500,
-    private readonly httpClient: AxiosInstance = axios
+    private readonly httpClient: AxiosInstance = axios,
+    private readonly targetValidator: WebhookTargetValidatorPort =
+      new WebhookTargetValidator()
   ) {}
 
   async send(
@@ -26,6 +32,8 @@ export class WebhookSenderHttpAdapter implements WebhookSenderPort {
     payload: any,
     headers: Record<string, string>
   ): Promise<WebhookResponse> {
+
+    const targetUrl = this.targetValidator.validate(url);
 
     let attempt = 0;
     let lastError: Error | null = null;
@@ -40,11 +48,13 @@ export class WebhookSenderHttpAdapter implements WebhookSenderPort {
         });
 
         const response = await this.httpClient.request({
-          url,
+          url: targetUrl,
           method,
           data: payload,
           headers,
           timeout: this.timeoutMs,
+          maxRedirects: 0,
+          proxy: false,
           validateStatus: () => true,
         });
 
@@ -61,8 +71,8 @@ export class WebhookSenderHttpAdapter implements WebhookSenderPort {
           };
         }
 
-        // 4xx → no retry
-        if (response.status >= 400 && response.status < 500) {
+        // Redirects and client errors are terminal and must not be retried.
+        if (response.status >= 300 && response.status < 500) {
           return {
             statusCode: response.status,
             body: response.data,
