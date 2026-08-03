@@ -20,7 +20,6 @@ export class DispatchNotification {
 
     private buildAttempt(params: {
         eventId: string;
-        attemptNumber: number;
         dispatchSource: any;
         webhookUrl: string;
         method: string;
@@ -33,7 +32,7 @@ export class DispatchNotification {
         return new NotificationAttempt(
             randomUUID(),
             params.eventId,
-            params.attemptNumber,
+            null,
             params.dispatchSource,
             params.status,
             params.webhookUrl,
@@ -83,9 +82,6 @@ export class DispatchNotification {
 
         logger.info('event subscription validated')
 
-        const attemptNumber =
-            await this.attemptRepository.getNextAttemptNumber(event.id);
-
         try {
             const response = await this.webhookSender.send(
                 subscription.webhookUrl,
@@ -109,7 +105,6 @@ export class DispatchNotification {
             // prepare atempt to be saved
             const attempt = this.buildAttempt({
                 eventId: event.id,
-                attemptNumber,
                 dispatchSource: command.dispatchSource,
                 webhookUrl: subscription.webhookUrl,
                 method: subscription.httpMethod,
@@ -140,7 +135,6 @@ export class DispatchNotification {
         } catch (error: any) {
             const attempt = this.buildAttempt({
                 eventId: event.id,
-                attemptNumber,
                 dispatchSource: command.dispatchSource,
                 webhookUrl: subscription.webhookUrl,
                 method: subscription.httpMethod,

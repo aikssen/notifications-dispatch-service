@@ -50,6 +50,7 @@ export class KafkaConsumerAdapter {
                         error,
                         rawMessage: message.value.toString(),
                     });
+                    throw error;
                 }
             },
         });

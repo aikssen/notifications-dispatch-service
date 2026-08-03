@@ -5,7 +5,7 @@ export class NotificationAttempt {
     constructor(
         public readonly id: string,
         public readonly notificationEventId: string,
-        public readonly attemptNumber: number,
+        public attemptNumber: number | null,
         public readonly dispatchSource: DispatchSource,
         public status: DeliveryStatus,
         public readonly webhookUrl: string,
@@ -16,6 +16,18 @@ export class NotificationAttempt {
         public errorMessage?: string,
         public readonly attemptedAt: Date = new Date()
     ) { }
+
+    assignAttemptNumber(attemptNumber: number): void {
+        if (this.attemptNumber !== null) {
+            throw new Error('Attempt number is already assigned');
+        }
+
+        if (attemptNumber < 1) {
+            throw new Error('Attempt number must be greater than zero');
+        }
+
+        this.attemptNumber = attemptNumber;
+    }
 
     markSuccess(status: number, body: any) {
         this.status = DeliveryStatus.SUCCESS;

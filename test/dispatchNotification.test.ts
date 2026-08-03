@@ -35,9 +35,9 @@ function createUseCase(
 
   const attemptRepository: NotificationAttemptRepository = {
     save: async attempt => {
+      attempt.assignAttemptNumber(savedAttempts.length + 1);
       savedAttempts.push(attempt);
     },
-    getNextAttemptNumber: async () => 1,
     findByNotificationEventId: async () => [],
     countByNotificationEventId: async () => 0,
   };
